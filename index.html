@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VẬN HÀNH XƯỞNG — Hệ thống quản lý sản xuất</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --graphite-900:#181B1E;
+    --graphite-800:#20242A;
+    --graphite-700:#2B3138;
+    --graphite-600:#3A424B;
+    --steel-500:#3E6E8E;
+    --steel-400:#5A8CAD;
+    --amber-500:#E2972E;
+    --amber-600:#C77E1C;
+    --paper-50:#F2F1EC;
+    --paper-100:#E8E6DE;
+    --ink-900:#181614;
+    --ink-600:#544F48;
+    --success-600:#3F8B5C;
+    --success-100:#E1EEE4;
+    --danger-600:#B94A3B;
+    --danger-100:#F5E2DE;
+    --line:#D8D4C8;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--paper-50);color:var(--ink-900);font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .cond{font-family:'IBM Plex Sans Condensed',sans-serif;}
+  .hidden{display:none !important;}
+  a{color:inherit;}
+  ::selection{background:var(--amber-500);color:#181614;}
+
+  /* ---------- layout shell ---------- */
+  #app-shell{display:grid;grid-template-columns:236px 1fr;min-height:100vh;}
+  @media (max-width:860px){ #app-shell{grid-template-columns:1fr;} #sidebar{position:fixed;z-index:40;height:100vh;transform:translateX(-100%);transition:transform .25s ease;} #sidebar.open{transform:translateX(0);} }
+
+  #sidebar{background:var(--graphite-900);color:#EDEBE4;display:flex;flex-direction:column;padding:22px 16px;gap:4px;}
+  .brand{display:flex;flex-direction:column;gap:2px;padding:6px 10px 20px 10px;border-bottom:1px solid var(--graphite-700);margin-bottom:14px;}
+  .brand .mark{font-family:'IBM Plex Sans Condensed';font-weight:700;letter-spacing:.06em;font-size:17px;color:#fff;}
+  .brand .sub{font-family:'IBM Plex Mono';font-size:10.5px;color:#8B93A0;letter-spacing:.08em;text-transform:uppercase;}
+
+  .nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:6px;font-size:14px;font-weight:500;color:#C7C3B8;cursor:pointer;border:1px solid transparent;transition:.15s;}
+  .nav-item:hover{background:var(--graphite-800);color:#fff;}
+  .nav-item.active{background:var(--graphite-700);color:#fff;border-color:var(--graphite-600);}
+  .nav-item .dot{width:6px;height:6px;border-radius:50%;background:var(--amber-500);opacity:0;transition:.15s;}
+  .nav-item.active .dot{opacity:1;}
+  .nav-section-label{font-family:'IBM Plex Mono';font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#666D78;padding:14px 12px 4px;}
+
+  .sidebar-footer{margin-top:auto;padding-top:14px;border-top:1px solid var(--graphite-700);}
+  .user-chip{display:flex;align-items:center;gap:10px;padding:8px 10px;}
+  .avatar{width:32px;height:32px;border-radius:6px;background:var(--steel-500);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;font-family:'IBM Plex Sans Condensed';flex-shrink:0;}
+  .role-badge{display:inline-block;font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border-radius:3px;margin-top:2px;}
+  .role-badge.admin{background:var(--amber-500);color:#181614;}
+  .role-badge.staff{background:var(--graphite-600);color:#D8D4C8;}
+
+  #main-content{padding:26px 32px 60px;max-width:1280px;}
+  @media (max-width:860px){ #main-content{padding:18px;} }
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}
+  .page-title{font-family:'IBM Plex Sans Condensed';font-weight:700;font-size:24px;letter-spacing:-.01em;}
+  .page-sub{color:var(--ink-600);font-size:13.5px;margin-top:2px;}
+  .menu-btn{display:none;background:var(--graphite-900);color:#fff;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;}
+  @media (max-width:860px){ .menu-btn{display:inline-flex;} }
+
+  /* ---------- components ---------- */
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;}
+  .card + .card{margin-top:16px;}
+  .grid{display:grid;gap:16px;}
+  .grid-2{grid-template-columns:1fr 1fr;}
+  .grid-3{grid-template-columns:repeat(3,1fr);}
+  .grid-4{grid-template-columns:repeat(4,1fr);}
+  @media (max-width:760px){ .grid-2,.grid-3,.grid-4{grid-template-columns:1fr;} }
+
+  .stat-card{background:var(--graphite-900);color:#fff;border-radius:10px;padding:18px 20px;}
+  .stat-card .label{font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#9BA3AF;}
+  .stat-card .value{font-family:'IBM Plex Sans Condensed';font-size:28px;font-weight:700;margin-top:6px;}
+  .stat-card .value .unit{font-size:13px;color:#9BA3AF;font-weight:500;margin-left:4px;}
+
+  label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-600);margin-bottom:5px;}
+  input,select,textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:9px 11px;font-family:'IBM Plex Sans',sans-serif;font-size:14px;background:#fff;color:var(--ink-900);}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--steel-400);outline-offset:0;border-color:var(--steel-400);}
+  .field{margin-bottom:14px;}
+  .field-row{display:flex;gap:12px;flex-wrap:wrap;}
+  .field-row > .field{flex:1;min-width:160px;}
+
+  button{font-family:'IBM Plex Sans',sans-serif;cursor:pointer;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;padding:10px 16px;font-size:14px;font-weight:600;border:1px solid transparent;transition:.15s;}
+  .btn-primary{background:var(--steel-500);color:#fff;}
+  .btn-primary:hover{background:var(--steel-400);}
+  .btn-amber{background:var(--amber-500);color:#181614;}
+  .btn-amber:hover{background:var(--amber-600);color:#fff;}
+  .btn-ghost{background:transparent;color:var(--ink-900);border-color:var(--line);}
+  .btn-ghost:hover{background:var(--paper-100);}
+  .btn-danger{background:var(--danger-100);color:var(--danger-600);}
+  .btn-danger:hover{background:var(--danger-600);color:#fff;}
+  .btn-sm{padding:6px 11px;font-size:12.5px;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn-block{width:100%;}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  thead th{text-align:left;font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-600);border-bottom:1px solid var(--line);padding:8px 10px;}
+  tbody td{padding:10px 10px;border-bottom:1px solid var(--paper-100);vertical-align:middle;}
+  tbody tr:hover{background:var(--paper-50);}
+  .table-wrap{overflow-x:auto;}
+
+  .badge{display:inline-block;font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:.04em;padding:2px 8px;border-radius:20px;font-weight:600;}
+  .badge.raw{background:#E7E3D8;color:#6B6250;}
+  .badge.semi{background:#E4EEF3;color:var(--steel-500);}
+  .badge.fg{background:var(--success-100);color:var(--success-600);}
+  .badge.pending{background:#FDF1DC;color:var(--amber-600);}
+  .badge.approved{background:var(--success-100);color:var(--success-600);}
+
+  .empty-state{text-align:center;padding:40px 20px;color:var(--ink-600);}
+  .empty-state .icon{font-size:30px;margin-bottom:8px;}
+
+  .toast-stack{position:fixed;top:18px;right:18px;z-index:100;display:flex;flex-direction:column;gap:8px;}
+  .toast{background:var(--graphite-900);color:#fff;padding:12px 16px;border-radius:8px;font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.25);border-left:3px solid var(--amber-500);min-width:220px;}
+  .toast.error{border-left-color:var(--danger-600);}
+  .toast.success{border-left-color:var(--success-600);}
+
+  /* pipeline signature element */
+  .pipeline{display:flex;align-items:center;gap:0;margin:4px 0 22px;overflow-x:auto;padding-bottom:4px;}
+  .pipeline .stage{display:flex;flex-direction:column;gap:4px;padding:12px 18px;border:1px solid var(--line);background:#fff;border-radius:8px;min-width:132px;cursor:pointer;transition:.15s;position:relative;}
+  .pipeline .stage.active{background:var(--graphite-900);border-color:var(--graphite-900);color:#fff;}
+  .pipeline .stage .n{font-family:'IBM Plex Mono';font-size:10px;color:var(--ink-600);}
+  .pipeline .stage.active .n{color:var(--amber-500);}
+  .pipeline .stage .t{font-family:'IBM Plex Sans Condensed';font-weight:700;font-size:15px;}
+  .pipeline .stage .vi{font-size:11px;color:var(--ink-600);}
+  .pipeline .stage.active .vi{color:#C7C3B8;}
+  .pipeline .arrow{width:22px;height:1px;background:var(--line);flex-shrink:0;position:relative;}
+  .pipeline .arrow:after{content:'';position:absolute;right:0;top:-3px;border-left:5px solid var(--line);border-top:3px solid transparent;border-bottom:3px solid transparent;}
+
+  .setup-wrap,.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .auth-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:34px;width:100%;max-width:400px;}
+  .setup-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:34px;width:100%;max-width:640px;}
+  .auth-logo{font-family:'IBM Plex Sans Condensed';font-weight:700;font-size:20px;margin-bottom:2px;}
+  .auth-tab-switch{display:flex;gap:6px;background:var(--paper-100);padding:4px;border-radius:8px;margin-bottom:20px;}
+  .auth-tab-switch button{flex:1;padding:8px;border:none;background:transparent;border-radius:6px;font-weight:600;font-size:13.5px;color:var(--ink-600);}
+  .auth-tab-switch button.active{background:#fff;color:var(--ink-900);box-shadow:0 1px 3px rgba(0,0,0,.1);}
+  code{background:var(--paper-100);padding:1px 5px;border-radius:4px;font-family:'IBM Plex Mono';font-size:12.5px;}
+  pre{background:var(--graphite-900);color:#D8D4C8;padding:14px;border-radius:8px;font-family:'IBM Plex Mono';font-size:11.5px;overflow-x:auto;line-height:1.6;}
+  .hint{font-size:12px;color:var(--ink-600);margin-top:4px;}
+  .divider{height:1px;background:var(--line);margin:18px 0;}
+  .kv{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line);}
+  .kv b{font-family:'IBM Plex Mono';}
+  .stock-neg{color:var(--danger-600);font-weight:700;}
+</style>
+</head>
+<body>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<!-- ============ SETUP SCREEN (Firebase chưa cấu hình) ============ -->
+<div class="setup-wrap" id="setup-screen">
+  <div class="setup-card">
+    <div class="auth-logo">VẬN HÀNH XƯỞNG</div>
+    <p class="hint" style="margin-bottom:18px;">Chưa tìm thấy cấu hình Firebase hợp lệ. Làm theo 4 bước bên dưới rồi tải lại trang.</p>
+    <div class="kv" style="border:none;padding:0;display:block;">
+      <b class="mono">Bước 1</b> — Vào <a href="https://console.firebase.google.com" target="_blank" style="color:var(--steel-500);text-decoration:underline;">console.firebase.google.com</a>, tạo project mới.<br><br>
+      <b class="mono">Bước 2</b> — Bật <b>Authentication → Sign-in method → Email/Password</b>.<br><br>
+      <b class="mono">Bước 3</b> — Tạo <b>Firestore Database</b> (chế độ Production). Nếu tab "Báo cáo tồn kho" báo lỗi yêu cầu tạo index, bấm vào đường link trong lỗi đó để Firebase tự tạo index (chỉ cần làm 1 lần).<br><br>
+      <b class="mono">Bước 4</b> — Vào Project settings → General → Your apps → Web app, copy đoạn <code>firebaseConfig</code> rồi dán thay vào biến <code>firebaseConfig</code> ở đầu thẻ <code>&lt;script type="module"&gt;</code> trong file HTML này.
+    </div>
+    <div class="divider"></div>
+    <p class="hint" style="margin-bottom:8px;">Gợi ý Firestore Security Rules (dán vào tab Rules):</p>
+    <pre>rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function myDoc() { return get(/databases/$(db)/documents/users/$(request.auth.uid)); }
+    function isApproved() { return signedIn() && myDoc().data.status == 'approved'; }
+    function isAdmin() { return isApproved() && myDoc().data.role == 'admin'; }
+
+    match /users/{uid} {
+      allow create: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn();
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.role == resource.data.role);
+    }
+    match /items/{id} {
+      allow read: if isApproved();
+      allow create: if isApproved();
+      allow update: if isApproved();
+      allow delete: if isAdmin();
+    }
+    match /boms/{id} {
+      allow read: if isApproved();
+      allow write: if isAdmin();
+    }
+    match /materialReceipts/{id} {
+      allow read: if isApproved();
+      allow create: if isApproved();
+      allow update, delete: if isAdmin();
+    }
+    match /productionReports/{id} {
+      allow read: if isApproved();
+      allow create: if isApproved();
+      allow update, delete: if isAdmin();
+    }
+    match /stockIssues/{id} {
+      allow read: if isApproved();
+      allow create: if isApproved();
+      allow update, delete: if isAdmin();
+    }
+    match /stockLedger/{id} {
+      allow read: if isApproved();
+      allow create: if isApproved();
+      allow update, delete: if isAdmin();
+    }
+  }
+}</pre>
+    <p class="hint" style="margin-top:8px;color:var(--amber-600);">Nếu bạn đã publish rules cũ trước đây, hãy vào Firestore → Rules và dán đè bộ rules mới này rồi Publish lại để phân quyền sửa/xoá giao dịch (chỉ Admin) có hiệu lực.</p>
+    <button class="btn btn-primary btn-block" style="margin-top:16px;" onclick="location.reload()">Tôi đã cấu hình xong — tải lại trang</button>
+  </div>
+</div>
+
+<!-- ============ AUTH SCREEN ============ -->
+<div class="auth-wrap hidden" id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">VẬN HÀNH XƯỞNG</div>
+    <p class="hint" style="margin-bottom:20px;">Hệ thống quản lý sản xuất nội bộ</p>
+    <div class="auth-tab-switch">
+      <button id="tab-login-btn" class="active" onclick="switchAuthTab('login')">Đăng nhập</button>
+      <button id="tab-register-btn" onclick="switchAuthTab('register')">Đăng ký</button>
+    </div>
+
+    <form id="login-form" onsubmit="return handleLogin(event)">
+      <div class="field"><label>Email</label><input type="email" id="login-email" required></div>
+      <div class="field"><label>Mật khẩu</label><input type="password" id="login-password" required></div>
+      <button class="btn btn-primary btn-block" type="submit">Đăng nhập</button>
+      <p class="hint" id="login-error" style="color:var(--danger-600);"></p>
+    </form>
+
+    <form id="register-form" class="hidden" onsubmit="return handleRegister(event)">
+      <div class="field"><label>Họ tên</label><input type="text" id="reg-name" required></div>
+      <div class="field"><label>Email</label><input type="email" id="reg-email" required></div>
+      <div class="field"><label>Mật khẩu (tối thiểu 6 ký tự)</label><input type="password" id="reg-password" minlength="6" required></div>
+      <button class="btn btn-amber btn-block" type="submit">Đăng ký tài khoản</button>
+      <p class="hint">Tài khoản đầu tiên trong hệ thống sẽ tự động là Quản trị viên. Các tài khoản sau cần chờ Admin duyệt.</p>
+      <p class="hint" id="register-error" style="color:var(--danger-600);"></p>
+    </form>
+  </div>
+</div>
+
+<!-- ============ PENDING SCREEN ============ -->
+<div class="auth-wrap hidden" id="pending-screen">
+  <div class="auth-card" style="text-align:center;">
+    <div class="auth-logo">Đang chờ phê duyệt</div>
+    <p class="hint" style="margin:14px 0 20px;">Tài khoản của bạn đã được tạo và đang chờ Quản trị viên phê duyệt quyền truy cập. Vui lòng quay lại sau.</p>
+    <button class="btn btn-ghost btn-block" onclick="handleLogout()">Đăng xuất</button>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div class="hidden" id="app-shell">
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="mark">VẬN HÀNH XƯỞNG</div>
+      <div class="sub">Smelting · Casting · Decoiling · Slitting</div>
+    </div>
+    <div class="nav-section-label">Tổng quan</div>
+    <div class="nav-item" data-tab="dashboard" onclick="setTab('dashboard')"><span class="dot"></span>Bảng điều khiển</div>
+    <div class="nav-section-label">Tác nghiệp</div>
+    <div class="nav-item" data-tab="receipt" onclick="setTab('receipt')"><span class="dot"></span>Nhập nguyên liệu</div>
+    <div class="nav-item" data-tab="production" onclick="setTab('production')"><span class="dot"></span>Báo cáo sản xuất</div>
+    <div class="nav-item" data-tab="issue" onclick="setTab('issue')"><span class="dot"></span>Xuất kho</div>
+    <div class="nav-section-label">Báo cáo</div>
+    <div class="nav-item" data-tab="report" onclick="setTab('report')"><span class="dot"></span>Báo cáo tồn kho</div>
+    <div class="nav-section-label">Dữ liệu</div>
+    <div class="nav-item" data-tab="items" onclick="setTab('items')"><span class="dot"></span>Danh mục vật tư</div>
+    <div class="nav-item" data-tab="bom" onclick="setTab('bom')"><span class="dot"></span>Định mức BOM</div>
+    <div class="nav-item" data-tab="history" onclick="setTab('history')"><span class="dot"></span>Lịch sử giao dịch</div>
+    <div class="nav-section-label admin-only-label hidden">Quản trị</div>
+    <div class="nav-item admin-only hidden" data-tab="users" onclick="setTab('users')"><span class="dot"></span>Duyệt tài khoản</div>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="avatar" id="user-avatar">?</div>
+        <div>
+          <div style="font-size:13px;font-weight:600;color:#fff;" id="user-name">—</div>
+          <span class="role-badge" id="user-role-badge">—</span>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm btn-block" style="margin-top:10px;color:#D8D4C8;border-color:var(--graphite-700);" onclick="handleLogout()">Đăng xuất</button>
+    </div>
+  </aside>
+
+  <main id="main-content">
+    <div class="topbar">
+      <button class="menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+      <div>
+        <div class="page-title" id="page-title">Bảng điều khiển</div>
+        <div class="page-sub" id="page-sub">Tổng quan tồn kho và sản xuất</div>
+      </div>
+    </div>
+    <div id="tab-content"></div>
+  </main>
+</div>
+
+<div class="hidden" id="modal-overlay" style="position:fixed;inset:0;background:rgba(24,22,20,.5);z-index:200;align-items:center;justify-content:center;padding:20px;display:flex;">
+  <div class="card" id="modal-content" style="max-width:540px;width:100%;max-height:85vh;overflow-y:auto;"></div>
+</div>
+
+<script type="module">
+/* ======================================================================
+   CẤU HÌNH FIREBASE — thay các giá trị bên dưới bằng config từ project
+   Firebase của bạn (Project settings → General → Your apps → SDK setup)
+   ====================================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDSqkWY3Fqd9gzQRWMM6ucXg6OgeS8LXBc",
+  authDomain: "productionsystem-c7541.firebaseapp.com",
+  projectId: "productionsystem-c7541",
+  storageBucket: "productionsystem-c7541.firebasestorage.app",
+  messagingSenderId: "501511850609",
+  appId: "1:501511850609:web:551d271e0073f3c352a9d0"
+};
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signOut, onAuthStateChanged, updateProfile
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
+  collection, query, where, orderBy, onSnapshot, runTransaction,
+  serverTimestamp, getDocs, limit
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+let app, auth, db;
+const isConfigured = !Object.values(firebaseConfig).some(v => String(v).startsWith("YOUR_"));
+
+if (!isConfigured) {
+  document.getElementById('setup-screen').classList.remove('hidden');
+} else {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+  boot();
+}
+
+/* ---------------------------------------------------------------------
+   GLOBAL STATE
+--------------------------------------------------------------------- */
+const STAGES = [
+  { id: 'Smelting',  vi: 'Nấu luyện' },
+  { id: 'Casting',   vi: 'Đúc' },
+  { id: 'Decoiling', vi: 'Tháo cuộn' },
+  { id: 'Slitting',  vi: 'Xẻ băng' }
+];
+const TYPE_LABEL = { raw: 'Nguyên liệu', semi: 'Bán thành phẩm', fg: 'Thành phẩm' };
+
+const state = {
+  user: null,
+  userDoc: null,
+  activeTab: 'dashboard',
+  items: [],
+  boms: [],
+  receipts: [],
+  reports: [],
+  issues: [],
+  users: [],
+  unsub: []
+};
+
+function toast(msg, type='') {
+  const stack = document.getElementById('toast-stack');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(()=> el.remove(), 4200);
+}
+
+/* ---------------------------------------------------------------------
+   MODAL DÙNG CHUNG
+--------------------------------------------------------------------- */
+window.openModal = function(html){
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+};
+window.closeModal = function(){
+  document.getElementById('modal-overlay').classList.add('hidden');
+  document.getElementById('modal-content').innerHTML = '';
+};
+
+function requireAdmin(){
+  if (!state.userDoc || state.userDoc.role !== 'admin') {
+    toast('Chỉ Quản trị viên mới có quyền thực hiện thao tác này.', 'error');
+    return false;
+  }
+  return true;
+}
+
+async function getLedgerEntriesByRef(refId){
+  const snap = await getDocs(query(collection(db,'stockLedger'), where('refId','==',refId)));
+  return snap.docs.map(d=>({id:d.id, ...d.data()}));
+}
+
+/* Xoá 1 giao dịch (phiếu nhập / báo cáo sản xuất / phiếu xuất kho):
+   hoàn tác đúng phần tồn kho đã cộng/trừ, xoá các dòng nhật ký liên quan, xoá chứng từ gốc. */
+window.deleteTransaction = async function(collectionName, docId, label){
+  if (!requireAdmin()) return;
+  if (!confirm(`Xoá ${label} này? Tồn kho liên quan sẽ được hoàn tác tương ứng. Hành động không thể hoàn tác.`)) return;
+  try {
+    const entries = await getLedgerEntriesByRef(docId);
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, collectionName, docId);
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('Không tìm thấy giao dịch (có thể đã bị xoá trước đó).');
+      const itemRefs = entries.map(e=>doc(db,'items',e.itemId));
+      const itemSnaps = [];
+      for (const r of itemRefs) itemSnaps.push(await tx.get(r));
+      itemSnaps.forEach((s, idx)=>{
+        if (s.exists()) tx.update(itemRefs[idx], { stock: (s.data().stock||0) - entries[idx].delta, updatedAt: serverTimestamp() });
+      });
+      entries.forEach(e=> tx.delete(doc(db,'stockLedger', e.id)));
+      tx.delete(ref);
+    });
+    toast(`Đã xoá ${label} và hoàn tác tồn kho.`, 'success');
+  } catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+
+/* --- Sửa phiếu nhập nguyên liệu --- */
+window.openEditReceipt = function(id){
+  if (!requireAdmin()) return;
+  const r = state.receipts.find(x=>x.id===id);
+  if (!r) return;
+  openModal(`
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:14px;">Sửa phiếu nhập nguyên liệu</div>
+    <div class="field"><label>Nguyên liệu</label><input type="text" value="${itemName(r.itemId)}" disabled></div>
+    <div class="field-row">
+      <div class="field"><label>Khối lượng</label><input type="number" step="any" id="edit-rcp-qty" value="${r.qty}"></div>
+      <div class="field"><label>Ngày nhập</label><input type="date" id="edit-rcp-date" value="${r.date}"></div>
+    </div>
+    <div class="field"><label>Ghi chú</label><input type="text" id="edit-rcp-note" value="${(r.note||'').replace(/"/g,'&quot;')}"></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary" onclick="saveEditReceipt('${r.id}','${r.itemId}')">Lưu thay đổi</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Huỷ</button>
+    </div>`);
+};
+window.saveEditReceipt = async function(receiptId, itemId){
+  if (!requireAdmin()) return;
+  const newQty = parseFloat(document.getElementById('edit-rcp-qty').value);
+  const newDate = document.getElementById('edit-rcp-date').value;
+  const newNote = document.getElementById('edit-rcp-note').value.trim();
+  if (!newQty || newQty<=0) return toast('Khối lượng phải lớn hơn 0.', 'error');
+  if (!newDate) return toast('Vui lòng chọn ngày.', 'error');
+  try {
+    const entries = await getLedgerEntriesByRef(receiptId);
+    const ledgerEntry = entries[0];
+    await runTransaction(db, async (tx) => {
+      const itemRef = doc(db,'items',itemId);
+      const itemSnap = await tx.get(itemRef);
+      if (!itemSnap.exists()) throw new Error('Vật tư không tồn tại.');
+      const oldQty = ledgerEntry ? ledgerEntry.delta : 0;
+      const newStock = (itemSnap.data().stock||0) - oldQty + newQty;
+      tx.update(itemRef, { stock:newStock, updatedAt: serverTimestamp() });
+      if (ledgerEntry) tx.update(doc(db,'stockLedger', ledgerEntry.id), { delta:newQty, date:newDate });
+      tx.update(doc(db,'materialReceipts', receiptId), { qty:newQty, date:newDate, note:newNote, editedBy: state.userDoc.email, editedAt: serverTimestamp() });
+    });
+    toast('Đã cập nhật phiếu nhập.', 'success');
+    closeModal();
+  } catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+
+/* --- Sửa phiếu xuất kho --- */
+window.openEditIssue = function(id){
+  if (!requireAdmin()) return;
+  const r = state.issues.find(x=>x.id===id);
+  if (!r) return;
+  openModal(`
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:14px;">Sửa phiếu xuất kho</div>
+    <div class="field"><label>Sản phẩm</label><input type="text" value="${itemName(r.itemId)}" disabled></div>
+    <div class="field-row">
+      <div class="field"><label>Khối lượng</label><input type="number" step="any" id="edit-iss-qty" value="${r.qty}"></div>
+      <div class="field"><label>Ngày xuất</label><input type="date" id="edit-iss-date" value="${r.date}"></div>
+    </div>
+    <div class="field"><label>Nơi nhận</label><input type="text" id="edit-iss-dest" value="${(r.dest||'').replace(/"/g,'&quot;')}"></div>
+    <div class="field"><label>Ghi chú</label><input type="text" id="edit-iss-note" value="${(r.note||'').replace(/"/g,'&quot;')}"></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary" onclick="saveEditIssue('${r.id}','${r.itemId}')">Lưu thay đổi</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Huỷ</button>
+    </div>`);
+};
+window.saveEditIssue = async function(issueId, itemId){
+  if (!requireAdmin()) return;
+  const newQty = parseFloat(document.getElementById('edit-iss-qty').value);
+  const newDate = document.getElementById('edit-iss-date').value;
+  const newDest = document.getElementById('edit-iss-dest').value.trim();
+  const newNote = document.getElementById('edit-iss-note').value.trim();
+  if (!newQty || newQty<=0) return toast('Khối lượng phải lớn hơn 0.', 'error');
+  if (!newDate) return toast('Vui lòng chọn ngày.', 'error');
+  try {
+    const entries = await getLedgerEntriesByRef(issueId);
+    const ledgerEntry = entries[0];
+    await runTransaction(db, async (tx) => {
+      const itemRef = doc(db,'items',itemId);
+      const itemSnap = await tx.get(itemRef);
+      if (!itemSnap.exists()) throw new Error('Vật tư không tồn tại.');
+      const oldDelta = ledgerEntry ? ledgerEntry.delta : 0;
+      const newDelta = -newQty;
+      const newStock = (itemSnap.data().stock||0) - oldDelta + newDelta;
+      tx.update(itemRef, { stock:newStock, updatedAt: serverTimestamp() });
+      if (ledgerEntry) tx.update(doc(db,'stockLedger', ledgerEntry.id), { delta:newDelta, date:newDate });
+      tx.update(doc(db,'stockIssues', issueId), { qty:newQty, date:newDate, dest:newDest, note:newNote, editedBy: state.userDoc.email, editedAt: serverTimestamp() });
+    });
+    toast('Đã cập nhật phiếu xuất kho.', 'success');
+    closeModal();
+  } catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+
+/* --- Sửa báo cáo sản xuất --- */
+let editingProdReport = null;
+window.openEditProduction = function(id){
+  if (!requireAdmin()) return;
+  const r = state.reports.find(x=>x.id===id);
+  if (!r) return;
+  editingProdReport = r;
+  const consumedHtml = (r.consumed||[]).map(c=>`
+    <div class="field" data-itemid="${c.itemId}">
+      <label>${itemName(c.itemId)} (đề xuất BOM ban đầu: ${fmt(c.plannedQty)} ${itemUnit(c.itemId)})</label>
+      <input type="number" step="any" class="edit-prod-consumed-qty" value="${c.actualQty}">
+    </div>`).join('');
+  openModal(`
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:14px;">Sửa báo cáo sản xuất — ${r.stage}</div>
+    <div class="field-row">
+      <div class="field" style="flex:2;"><label>Sản phẩm đầu ra</label><input type="text" value="${itemName(r.outputItemId)}" disabled></div>
+      <div class="field"><label>Khối lượng đầu ra</label><input type="number" step="any" id="edit-prod-outqty" value="${r.outputQty}"></div>
+    </div>
+    <div class="field"><label>Ngày sản xuất</label><input type="date" id="edit-prod-date" value="${r.date}"></div>
+    <div class="cond" style="font-weight:700;font-size:13px;margin:12px 0 6px;">NVL / bán thành phẩm tiêu thụ (thực tế)</div>
+    <div id="edit-prod-consumed">${consumedHtml || '<p class="hint">Không có dòng tiêu thụ.</p>'}</div>
+    <div class="field" style="margin-top:12px;"><label>Ghi chú</label><input type="text" id="edit-prod-note" value="${(r.note||'').replace(/"/g,'&quot;')}"></div>
+    <p class="hint">Lưu ý: chỉnh số lượng không thay đổi danh sách vật tư đã dùng. Nếu cần đổi vật tư tiêu thụ, hãy xoá và tạo lại báo cáo.</p>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="btn btn-primary" onclick="saveEditProduction()">Lưu thay đổi</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Huỷ</button>
+    </div>`);
+};
+window.saveEditProduction = async function(){
+  if (!requireAdmin()) return;
+  const r = editingProdReport;
+  if (!r) return;
+  const newOutQty = parseFloat(document.getElementById('edit-prod-outqty').value);
+  const newDate = document.getElementById('edit-prod-date').value;
+  const newNote = document.getElementById('edit-prod-note').value.trim();
+  if (!newOutQty || newOutQty<=0) return toast('Khối lượng đầu ra phải lớn hơn 0.', 'error');
+  if (!newDate) return toast('Vui lòng chọn ngày.', 'error');
+
+  const consumedFields = Array.from(document.querySelectorAll('#edit-prod-consumed [data-itemid]'));
+  const newConsumed = consumedFields.map(el => ({
+    itemId: el.dataset.itemid,
+    actualQty: parseFloat(el.querySelector('.edit-prod-consumed-qty').value) || 0
+  }));
+
+  try {
+    const entries = await getLedgerEntriesByRef(r.id);
+    await runTransaction(db, async (tx) => {
+      const outputRef = doc(db,'items', r.outputItemId);
+      const outputSnap = await tx.get(outputRef);
+      if (!outputSnap.exists()) throw new Error('Sản phẩm đầu ra không tồn tại.');
+
+      const consumedItemRefs = newConsumed.map(c=>doc(db,'items',c.itemId));
+      const consumedItemSnaps = [];
+      for (const ref of consumedItemRefs) consumedItemSnaps.push(await tx.get(ref));
+
+      const oldProduceEntry = entries.find(e=>e.type==='produce');
+      const oldOutputDelta = oldProduceEntry ? oldProduceEntry.delta : 0;
+      const newOutputStock = (outputSnap.data().stock||0) - oldOutputDelta + newOutQty;
+      tx.update(outputRef, { stock:newOutputStock, updatedAt: serverTimestamp() });
+      if (oldProduceEntry) tx.update(doc(db,'stockLedger', oldProduceEntry.id), { delta:newOutQty, date:newDate });
+
+      consumedItemSnaps.forEach((snap, idx) => {
+        if (!snap.exists()) throw new Error('Một vật tư tiêu thụ không tồn tại.');
+        const c = newConsumed[idx];
+        const oldEntry = entries.find(e=>e.type==='consume' && e.itemId===c.itemId);
+        const oldDelta = oldEntry ? oldEntry.delta : 0;
+        const newDelta = -c.actualQty;
+        const newStock = (snap.data().stock||0) - oldDelta + newDelta;
+        tx.update(consumedItemRefs[idx], { stock:newStock, updatedAt: serverTimestamp() });
+        if (oldEntry) tx.update(doc(db,'stockLedger', oldEntry.id), { delta:newDelta, date:newDate });
+      });
+
+      tx.update(doc(db,'productionReports', r.id), {
+        outputQty: newOutQty, date: newDate, note: newNote,
+        consumed: newConsumed.map((c,idx)=>({ itemId:c.itemId, plannedQty: (r.consumed[idx]&&r.consumed[idx].plannedQty)||0, actualQty:c.actualQty })),
+        editedBy: state.userDoc.email, editedAt: serverTimestamp()
+      });
+    });
+    toast('Đã cập nhật báo cáo sản xuất.', 'success');
+    closeModal();
+    editingProdReport = null;
+  } catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+
+/* ---------------------------------------------------------------------
+   AUTH
+--------------------------------------------------------------------- */
+window.switchAuthTab = function(tab){
+  document.getElementById('tab-login-btn').classList.toggle('active', tab==='login');
+  document.getElementById('tab-register-btn').classList.toggle('active', tab==='register');
+  document.getElementById('login-form').classList.toggle('hidden', tab!=='login');
+  document.getElementById('register-form').classList.toggle('hidden', tab!=='register');
+};
+
+window.handleLogin = async function(e){
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  errEl.textContent = '';
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch(err){
+    errEl.textContent = friendlyAuthError(err);
+  }
+  return false;
+};
+
+window.handleRegister = async function(e){
+  e.preventDefault();
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+  const errEl = document.getElementById('register-error');
+  errEl.textContent = '';
+  try {
+    // Tạo tài khoản Auth trước để có quyền đọc Firestore (rules yêu cầu signedIn()),
+    // sau đó mới kiểm tra xem có phải người dùng đầu tiên không (auto-admin).
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    const usersSnap = await getDocs(query(collection(db,'users'), limit(1)));
+    const isFirstUser = usersSnap.empty;
+
+    await updateProfile(cred.user, { displayName: name });
+    await setDoc(doc(db,'users',cred.user.uid), {
+      email, displayName: name,
+      role: isFirstUser ? 'admin' : null,
+      status: isFirstUser ? 'approved' : 'pending',
+      createdAt: serverTimestamp()
+    });
+    if (isFirstUser) toast('Tài khoản quản trị viên đầu tiên đã được tạo.', 'success');
+  } catch(err){
+    errEl.textContent = friendlyAuthError(err);
+  }
+  return false;
+};
+
+window.handleLogout = async function(){
+  state.unsub.forEach(u=>u());
+  state.unsub = [];
+  await signOut(auth);
+};
+
+function friendlyAuthError(err){
+  const m = err.code || '';
+  if (m.includes('email-already-in-use')) return 'Email này đã được đăng ký.';
+  if (m.includes('invalid-email')) return 'Email không hợp lệ.';
+  if (m.includes('weak-password')) return 'Mật khẩu quá yếu (tối thiểu 6 ký tự).';
+  if (m.includes('user-not-found') || m.includes('wrong-password') || m.includes('invalid-credential')) return 'Sai email hoặc mật khẩu.';
+  return 'Đã xảy ra lỗi: ' + (err.message || err);
+}
+
+/* ---------------------------------------------------------------------
+   BOOT / AUTH STATE LISTENER
+--------------------------------------------------------------------- */
+function boot(){
+  onAuthStateChanged(auth, async (user) => {
+    hideAllScreens();
+    if (!user) {
+      document.getElementById('auth-screen').classList.remove('hidden');
+      state.user = null; state.userDoc = null;
+      return;
+    }
+    state.user = user;
+    onSnapshot(doc(db,'users',user.uid), (snap) => {
+      if (!snap.exists()) return;
+      state.userDoc = { id: snap.id, ...snap.data() };
+      routeByStatus();
+    });
+  });
+}
+
+function hideAllScreens(){
+  ['auth-screen','pending-screen','app-shell'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+}
+
+function routeByStatus(){
+  hideAllScreens();
+  const ud = state.userDoc;
+  if (!ud || ud.status !== 'approved') {
+    document.getElementById('pending-screen').classList.remove('hidden');
+    return;
+  }
+  document.getElementById('app-shell').classList.remove('hidden');
+  document.querySelectorAll('.admin-only, .admin-only-label').forEach(el=>{
+    el.classList.toggle('hidden', ud.role !== 'admin');
+  });
+  document.getElementById('user-name').textContent = ud.displayName || ud.email;
+  document.getElementById('user-avatar').textContent = (ud.displayName || ud.email || '?').trim()[0].toUpperCase();
+  const rb = document.getElementById('user-role-badge');
+  rb.textContent = ud.role === 'admin' ? 'Quản trị viên' : 'Nhân viên';
+  rb.className = 'role-badge ' + (ud.role === 'admin' ? 'admin' : 'staff');
+  attachDataListeners();
+  setTab(state.activeTab);
+}
+
+/* ---------------------------------------------------------------------
+   FIRESTORE LISTENERS
+--------------------------------------------------------------------- */
+function attachDataListeners(){
+  if (state.unsub.length) return; // already attached
+  state.unsub.push(onSnapshot(query(collection(db,'items'), orderBy('name')), snap=>{
+    state.items = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    rerenderCurrentTab();
+  }));
+  state.unsub.push(onSnapshot(collection(db,'boms'), snap=>{
+    state.boms = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    rerenderCurrentTab();
+  }));
+  state.unsub.push(onSnapshot(query(collection(db,'materialReceipts'), orderBy('createdAt','desc'), limit(200)), snap=>{
+    state.receipts = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    rerenderCurrentTab();
+  }));
+  state.unsub.push(onSnapshot(query(collection(db,'productionReports'), orderBy('createdAt','desc'), limit(200)), snap=>{
+    state.reports = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    rerenderCurrentTab();
+  }));
+  state.unsub.push(onSnapshot(query(collection(db,'stockIssues'), orderBy('createdAt','desc'), limit(200)), snap=>{
+    state.issues = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    rerenderCurrentTab();
+  }));
+  state.unsub.push(onSnapshot(collection(db,'users'), snap=>{
+    state.users = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    rerenderCurrentTab();
+  }));
+}
+
+function rerenderCurrentTab(){ renderTab(state.activeTab, false); }
+
+/* ---------------------------------------------------------------------
+   NAV / TABS
+--------------------------------------------------------------------- */
+const TAB_META = {
+  dashboard:  { title:'Bảng điều khiển', sub:'Tổng quan tồn kho và hoạt động sản xuất' },
+  receipt:    { title:'Nhập nguyên liệu', sub:'Ghi nhận nguyên vật liệu nhập kho' },
+  production: { title:'Báo cáo sản xuất', sub:'Nhập sản lượng theo từng công đoạn — hệ thống tự trừ NVL, cộng thành phẩm theo BOM' },
+  issue:      { title:'Xuất kho', sub:'Xuất bán thành phẩm / thành phẩm ra khỏi xưởng' },
+  report:     { title:'Báo cáo tồn kho', sub:'Tồn đầu kỳ · Nhập trong kỳ · Xuất trong kỳ · Tồn cuối kỳ theo tháng — toàn bộ nguyên liệu, bán thành phẩm, thành phẩm' },
+  items:      { title:'Danh mục vật tư', sub:'Nguyên liệu · Bán thành phẩm · Thành phẩm' },
+  bom:        { title:'Định mức BOM', sub:'Cấu hình định mức tiêu hao theo từng công đoạn' },
+  history:    { title:'Lịch sử giao dịch', sub:'Nhật ký nhập kho và sản xuất' },
+  users:      { title:'Duyệt tài khoản', sub:'Phê duyệt và phân quyền người dùng' },
+};
+
+window.setTab = function(tab){
+  if (tab==='users' && state.userDoc.role!=='admin') return;
+  state.activeTab = tab;
+  document.querySelectorAll('.nav-item').forEach(el=>{
+    el.classList.toggle('active', el.dataset.tab===tab);
+  });
+  document.getElementById('page-title').textContent = TAB_META[tab].title;
+  document.getElementById('page-sub').textContent = TAB_META[tab].sub;
+  document.getElementById('sidebar').classList.remove('open');
+  renderTab(tab, true);
+};
+
+function renderTab(tab, resetForm){
+  const c = document.getElementById('tab-content');
+  if (!document.getElementById('app-shell') || document.getElementById('app-shell').classList.contains('hidden')) return;
+  switch(tab){
+    case 'dashboard':  c.innerHTML = renderDashboard(); break;
+    case 'receipt':    if(resetForm || !c.querySelector('#rcp-item')) c.innerHTML = renderReceipt(); break;
+    case 'production': if(resetForm || !c.querySelector('#prod-output')) c.innerHTML = renderProduction(); break;
+    case 'issue':      if(resetForm || !c.querySelector('#iss-item')) c.innerHTML = renderIssue(); break;
+    case 'report':     if(resetForm || !c.querySelector('#report-month')){ c.innerHTML = renderReport(); setTimeout(()=>generateReport(),0); } break;
+    case 'items':       c.innerHTML = renderItems(); break;
+    case 'bom':         if(resetForm || !c.querySelector('#bom-output')) c.innerHTML = renderBom(); break;
+    case 'history':      c.innerHTML = renderHistory(); break;
+    case 'users':        c.innerHTML = renderUsers(); break;
+  }
+}
+
+function fmt(n){
+  if (n===undefined||n===null||isNaN(n)) return '0';
+  return Number(n).toLocaleString('vi-VN', {maximumFractionDigits:3});
+}
+function itemName(id){ const it = state.items.find(i=>i.id===id); return it ? it.name : '(đã xoá)'; }
+function itemUnit(id){ const it = state.items.find(i=>i.id===id); return it ? it.unit : ''; }
+function fmtDate(ts){
+  if (!ts) return '—';
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  return d.toLocaleDateString('vi-VN') + ' ' + d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+}
+
+/* ---------------------------------------------------------------------
+   DASHBOARD
+--------------------------------------------------------------------- */
+function renderDashboard(){
+  const raw = state.items.filter(i=>i.type==='raw');
+  const semi = state.items.filter(i=>i.type==='semi');
+  const fg = state.items.filter(i=>i.type==='fg');
+  const negatives = state.items.filter(i=>(i.stock||0) < 0);
+  const lastReports = state.reports.slice(0,6);
+
+  return `
+  <div class="grid grid-4">
+    <div class="stat-card"><div class="label">Mã nguyên liệu</div><div class="value">${raw.length}</div></div>
+    <div class="stat-card"><div class="label">Mã bán thành phẩm</div><div class="value">${semi.length}</div></div>
+    <div class="stat-card"><div class="label">Mã thành phẩm</div><div class="value">${fg.length}</div></div>
+    <div class="stat-card" style="background:${negatives.length? 'var(--danger-600)':'var(--graphite-900)'};">
+      <div class="label" style="color:${negatives.length?'#F5E2DE':'#9BA3AF'}">Tồn kho âm</div>
+      <div class="value">${negatives.length}</div>
+    </div>
+  </div>
+
+  <div class="pipeline" style="margin-top:22px;">
+    ${STAGES.map((s,i)=>`
+      <div class="stage">
+        <div class="n">CĐ ${String(i+1).padStart(2,'0')}</div>
+        <div class="t">${s.id}</div>
+        <div class="vi">${s.vi}</div>
+      </div>
+      ${i<STAGES.length-1?'<div class="arrow"></div>':''}
+    `).join('')}
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Tồn kho hiện tại</div>
+      ${state.items.length ? `<div class="table-wrap"><table><thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th style="text-align:right;">Tồn</th></tr></thead><tbody>
+        ${state.items.slice(0,10).map(i=>`<tr><td class="mono">${i.code||'—'}</td><td>${i.name}</td><td><span class="badge ${i.type}">${TYPE_LABEL[i.type]}</span></td><td style="text-align:right;" class="mono ${(i.stock||0)<0?'stock-neg':''}">${fmt(i.stock)} ${i.unit}</td></tr>`).join('')}
+      </tbody></table></div>` : emptyState('Chưa có vật tư nào. Vào tab "Danh mục vật tư" để thêm.')}
+    </div>
+    <div class="card">
+      <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Báo cáo sản xuất gần đây</div>
+      ${lastReports.length ? `<div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Công đoạn</th><th>Sản phẩm</th><th style="text-align:right;">SL</th></tr></thead><tbody>
+        ${lastReports.map(r=>`<tr><td class="mono">${r.date||'—'}</td><td>${r.stage}</td><td>${itemName(r.outputItemId)}</td><td style="text-align:right;" class="mono">${fmt(r.outputQty)} ${itemUnit(r.outputItemId)}</td></tr>`).join('')}
+      </tbody></table></div>` : emptyState('Chưa có báo cáo sản xuất nào.')}
+    </div>
+  </div>`;
+}
+
+function emptyState(msg){
+  return `<div class="empty-state"><div class="icon">◇</div><div>${msg}</div></div>`;
+}
+
+/* ---------------------------------------------------------------------
+   NHẬP NGUYÊN LIỆU (RECEIPT)
+--------------------------------------------------------------------- */
+function renderReceipt(){
+  const rawItems = state.items.filter(i=>i.type==='raw');
+  return `
+  <div class="grid" style="grid-template-columns:380px 1fr;">
+    <div class="card">
+      <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:14px;">Phiếu nhập nguyên liệu</div>
+      <div class="field">
+        <label>Nguyên liệu</label>
+        <select id="rcp-item">
+          <option value="">— Chọn nguyên liệu —</option>
+          ${rawItems.map(i=>`<option value="${i.id}">${i.name} (${i.code||''}) — tồn ${fmt(i.stock)} ${i.unit}</option>`).join('')}
+        </select>
+        ${!rawItems.length? `<p class="hint">Chưa có nguyên liệu nào. Thêm ở tab "Danh mục vật tư" (loại: Nguyên liệu).</p>`:''}
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Khối lượng nhập</label><input type="number" step="any" id="rcp-qty" placeholder="0"></div>
+        <div class="field"><label>Ngày nhập</label><input type="date" id="rcp-date" value="${todayStr()}"></div>
+      </div>
+      <div class="field"><label>Nhà cung cấp / Ghi chú</label><input type="text" id="rcp-note" placeholder="VD: Cty TNHH ABC — lô #123"></div>
+      <button class="btn btn-primary btn-block" onclick="submitReceipt()">Lưu phiếu nhập</button>
+    </div>
+    <div class="card">
+      <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Phiếu nhập gần đây</div>
+      ${state.receipts.length? `<div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Nguyên liệu</th><th style="text-align:right;">SL</th><th>Ghi chú</th></tr></thead><tbody>
+        ${state.receipts.slice(0,25).map(r=>`<tr><td class="mono">${r.date}</td><td>${itemName(r.itemId)}</td><td style="text-align:right;" class="mono">+${fmt(r.qty)} ${itemUnit(r.itemId)}</td><td>${r.note||'—'}</td></tr>`).join('')}
+      </tbody></table></div>` : emptyState('Chưa có phiếu nhập nào.')}
+    </div>
+  </div>`;
+}
+
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+
+window.submitReceipt = async function(){
+  const itemId = document.getElementById('rcp-item').value;
+  const qty = parseFloat(document.getElementById('rcp-qty').value);
+  const date = document.getElementById('rcp-date').value;
+  const note = document.getElementById('rcp-note').value.trim();
+  if (!itemId) return toast('Vui lòng chọn nguyên liệu.', 'error');
+  if (!qty || qty<=0) return toast('Khối lượng phải lớn hơn 0.', 'error');
+  if (!date) return toast('Vui lòng chọn ngày nhập.', 'error');
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const itemRef = doc(db,'items',itemId);
+      const itemSnap = await tx.get(itemRef);
+      if (!itemSnap.exists()) throw new Error('Vật tư không tồn tại.');
+      const newStock = (itemSnap.data().stock||0) + qty;
+      tx.update(itemRef, { stock: newStock, updatedAt: serverTimestamp() });
+      const rcpRef = doc(collection(db,'materialReceipts'));
+      tx.set(rcpRef, { itemId, qty, date, note, createdBy: state.userDoc.email, createdAt: serverTimestamp() });
+      const ledgerRef = doc(collection(db,'stockLedger'));
+      tx.set(ledgerRef, { itemId, delta:qty, type:'receipt', date, refId: rcpRef.id, createdAt: serverTimestamp() });
+    });
+    toast('Đã lưu phiếu nhập nguyên liệu.', 'success');
+    setTab('receipt');
+  } catch(err){
+    toast('Lỗi: ' + err.message, 'error');
+  }
+};
+
+/* ---------------------------------------------------------------------
+   XUẤT KHO (ISSUE) — lấy bán thành phẩm / thành phẩm khỏi xưởng
+--------------------------------------------------------------------- */
+function renderIssue(){
+  const outputItems = state.items.filter(i=>i.type==='semi'||i.type==='fg');
+  return `
+  <div class="grid" style="grid-template-columns:380px 1fr;">
+    <div class="card">
+      <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:14px;">Phiếu xuất kho</div>
+      <div class="field">
+        <label>Sản phẩm xuất kho</label>
+        <select id="iss-item">
+          <option value="">— Chọn bán thành phẩm / thành phẩm —</option>
+          ${outputItems.map(i=>`<option value="${i.id}">${i.name} (${i.code||''}) — tồn ${fmt(i.stock)} ${i.unit}</option>`).join('')}
+        </select>
+        ${!outputItems.length? `<p class="hint">Chưa có bán thành phẩm / thành phẩm nào trong danh mục.</p>`:''}
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Khối lượng xuất</label><input type="number" step="any" id="iss-qty" placeholder="0"></div>
+        <div class="field"><label>Ngày xuất</label><input type="date" id="iss-date" value="${todayStr()}"></div>
+      </div>
+      <div class="field"><label>Nơi nhận / Khách hàng</label><input type="text" id="iss-dest" placeholder="VD: Cty XYZ / Kho công trình A"></div>
+      <div class="field"><label>Ghi chú</label><input type="text" id="iss-note" placeholder="Tuỳ chọn"></div>
+      <button class="btn btn-amber btn-block" onclick="submitIssue()">Lưu phiếu xuất kho</button>
+    </div>
+    <div class="card">
+      <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Phiếu xuất gần đây</div>
+      ${state.issues.length? `<div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Sản phẩm</th><th style="text-align:right;">SL</th><th>Nơi nhận</th></tr></thead><tbody>
+        ${state.issues.slice(0,25).map(r=>`<tr><td class="mono">${r.date}</td><td>${itemName(r.itemId)}</td><td style="text-align:right;" class="mono">-${fmt(r.qty)} ${itemUnit(r.itemId)}</td><td>${r.dest||'—'}</td></tr>`).join('')}
+      </tbody></table></div>` : emptyState('Chưa có phiếu xuất nào.')}
+    </div>
+  </div>`;
+}
+
+window.submitIssue = async function(){
+  const itemId = document.getElementById('iss-item').value;
+  const qty = parseFloat(document.getElementById('iss-qty').value);
+  const date = document.getElementById('iss-date').value;
+  const dest = document.getElementById('iss-dest').value.trim();
+  const note = document.getElementById('iss-note').value.trim();
+  if (!itemId) return toast('Vui lòng chọn sản phẩm.', 'error');
+  if (!qty || qty<=0) return toast('Khối lượng phải lớn hơn 0.', 'error');
+  if (!date) return toast('Vui lòng chọn ngày xuất.', 'error');
+
+  const it = state.items.find(i=>i.id===itemId);
+  if (it && (it.stock||0) - qty < 0) {
+    const ok = confirm('Cảnh báo: tồn kho sau khi xuất sẽ bị âm. Vẫn tiếp tục?');
+    if (!ok) return;
+  }
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const itemRef = doc(db,'items',itemId);
+      const itemSnap = await tx.get(itemRef);
+      if (!itemSnap.exists()) throw new Error('Vật tư không tồn tại.');
+      const newStock = (itemSnap.data().stock||0) - qty;
+      tx.update(itemRef, { stock: newStock, updatedAt: serverTimestamp() });
+      const issRef = doc(collection(db,'stockIssues'));
+      tx.set(issRef, { itemId, qty, date, dest, note, createdBy: state.userDoc.email, createdAt: serverTimestamp() });
+      const ledgerRef = doc(collection(db,'stockLedger'));
+      tx.set(ledgerRef, { itemId, delta:-qty, type:'issue', date, refId: issRef.id, createdAt: serverTimestamp() });
+    });
+    toast('Đã lưu phiếu xuất kho.', 'success');
+    setTab('issue');
+  } catch(err){
+    toast('Lỗi: ' + err.message, 'error');
+  }
+};
+
+/* ---------------------------------------------------------------------
+   BÁO CÁO TỒN KHO (theo tháng) — tồn đầu kỳ / nhập / xuất / tồn cuối kỳ
+--------------------------------------------------------------------- */
+function renderReport(){
+  const defaultMonth = new Date().toISOString().slice(0,7);
+  return `
+  <div class="card">
+    <div class="field-row" style="align-items:flex-end;">
+      <div class="field" style="max-width:220px;">
+        <label>Chọn tháng báo cáo</label>
+        <input type="month" id="report-month" value="${defaultMonth}">
+      </div>
+      <div class="field" style="max-width:170px;">
+        <button class="btn btn-primary btn-block" onclick="generateReport()">Tạo báo cáo</button>
+      </div>
+      <div class="field" style="max-width:170px;">
+        <button class="btn btn-ghost btn-block" id="report-export-btn" onclick="exportReportCsv()" disabled>Xuất CSV</button>
+      </div>
+    </div>
+  </div>
+  <div id="report-result"></div>`;
+}
+
+window.generateReport = async function(){
+  const monthVal = document.getElementById('report-month').value; // "YYYY-MM"
+  if (!monthVal) return toast('Vui lòng chọn tháng.', 'error');
+  const [y,m] = monthVal.split('-').map(Number);
+  const startStr = monthVal + '-01';
+  const lastDay = new Date(y, m, 0).getDate();
+  const endStr = monthVal + '-' + String(lastDay).padStart(2,'0');
+
+  const resultEl = document.getElementById('report-result');
+  resultEl.innerHTML = '<div class="card"><p class="hint">Đang tính toán...</p></div>';
+
+  try {
+    const snap = await getDocs(query(collection(db,'stockLedger'), where('date','<=', endStr)));
+    const entries = snap.docs.map(d=>d.data());
+
+    const closingMap = {}, inMap = {}, outMap = {};
+    entries.forEach(e=>{
+      closingMap[e.itemId] = (closingMap[e.itemId]||0) + e.delta;
+      if (e.date >= startStr && e.date <= endStr) {
+        if (e.delta >= 0) inMap[e.itemId] = (inMap[e.itemId]||0) + e.delta;
+        else outMap[e.itemId] = (outMap[e.itemId]||0) + Math.abs(e.delta);
+      }
+    });
+
+    const rows = state.items.map(it=>{
+      const closing = closingMap[it.id] || 0;
+      const nhap = inMap[it.id] || 0;
+      const xuat = outMap[it.id] || 0;
+      const opening = closing - nhap + xuat;
+      return { ...it, opening, nhap, xuat, closing };
+    });
+    window._lastReportRows = rows;
+    window._lastReportMonth = monthVal;
+    document.getElementById('report-export-btn').disabled = rows.length===0;
+
+    resultEl.innerHTML = `
+    <div class="card">
+      <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Báo cáo tồn - xuất - nhập tháng ${m}/${y}</div>
+      ${rows.length? `<div class="table-wrap"><table><thead><tr>
+        <th>Mã</th><th>Tên</th><th>Loại</th><th>ĐVT</th>
+        <th style="text-align:right;">Tồn đầu kỳ</th>
+        <th style="text-align:right;">Nhập trong kỳ</th>
+        <th style="text-align:right;">Xuất trong kỳ</th>
+        <th style="text-align:right;">Tồn cuối kỳ</th>
+      </tr></thead><tbody>
+        ${rows.map(r=>`<tr>
+          <td class="mono">${r.code||'—'}</td>
+          <td>${r.name}</td>
+          <td><span class="badge ${r.type}">${TYPE_LABEL[r.type]}</span></td>
+          <td>${r.unit}</td>
+          <td style="text-align:right;" class="mono">${fmt(r.opening)}</td>
+          <td style="text-align:right;color:var(--success-600);" class="mono">+${fmt(r.nhap)}</td>
+          <td style="text-align:right;color:var(--danger-600);" class="mono">-${fmt(r.xuat)}</td>
+          <td style="text-align:right;" class="mono ${r.closing<0?'stock-neg':''}">${fmt(r.closing)}</td>
+        </tr>`).join('')}
+      </tbody></table></div>` : emptyState('Chưa có vật tư nào trong danh mục.')}
+    </div>`;
+  } catch(err){
+    resultEl.innerHTML = `<div class="card"><p class="hint" style="color:var(--danger-600);">Lỗi: ${err.message}</p></div>`;
+  }
+};
+
+window.exportReportCsv = function(){
+  const rows = window._lastReportRows || [];
+  if (!rows.length) return;
+  const header = ['Mã','Tên','Loại','ĐVT','Tồn đầu kỳ','Nhập trong kỳ','Xuất trong kỳ','Tồn cuối kỳ'];
+  const lines = [header.join(',')];
+  rows.forEach(r=>{
+    lines.push([r.code||'', `"${(r.name||'').replace(/"/g,'""')}"`, TYPE_LABEL[r.type], r.unit, r.opening, r.nhap, r.xuat, r.closing].join(','));
+  });
+  const csv = '\uFEFF' + lines.join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `bao-cao-ton-kho-${window._lastReportMonth}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+/* ---------------------------------------------------------------------
+   BÁO CÁO SẢN XUẤT (PRODUCTION)
+--------------------------------------------------------------------- */
+let prodSelectedStage = 'Smelting';
+let prodConsumedRows = []; // {itemId, plannedQty, actualQty}
+
+function renderProduction(){
+  const outputCandidates = state.items.filter(i=>i.type!=='raw');
+  return `
+  <div class="pipeline">
+    ${STAGES.map((s,i)=>`
+      <div class="stage ${s.id===prodSelectedStage?'active':''}" onclick="setProdStage('${s.id}')">
+        <div class="n">CĐ ${String(i+1).padStart(2,'0')}</div>
+        <div class="t">${s.id}</div>
+        <div class="vi">${s.vi}</div>
+      </div>
+      ${i<STAGES.length-1?'<div class="arrow"></div>':''}
+    `).join('')}
+  </div>
+
+  <div class="card">
+    <div class="field-row">
+      <div class="field">
+        <label>Ngày sản xuất</label>
+        <input type="date" id="prod-date" value="${todayStr()}">
+      </div>
+      <div class="field">
+        <label>Sản phẩm đầu ra (Bán thành phẩm / Thành phẩm)</label>
+        <select id="prod-output" onchange="onProdOutputChange()">
+          <option value="">— Chọn sản phẩm đầu ra —</option>
+          ${outputCandidates.map(i=>`<option value="${i.id}">${i.name} (${i.code||''}) — <span>${TYPE_LABEL[i.type]}</span></option>`).join('')}
+        </select>
+      </div>
+      <div class="field">
+        <label>Khối lượng đầu ra</label>
+        <input type="number" step="any" id="prod-qty" oninput="onProdQtyChange()" placeholder="0">
+      </div>
+    </div>
+    <div id="prod-bom-warning"></div>
+    <div id="prod-consumed-table"></div>
+    <div class="field" style="margin-top:14px;"><label>Ghi chú</label><input type="text" id="prod-note" placeholder="Tuỳ chọn"></div>
+    <button class="btn btn-primary btn-block" onclick="submitProduction()">Lưu báo cáo sản xuất</button>
+  </div>
+
+  <div class="card">
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Báo cáo gần đây — ${prodSelectedStage}</div>
+    ${renderReportsTable(state.reports.filter(r=>r.stage===prodSelectedStage).slice(0,20))}
+  </div>`;
+}
+
+function renderReportsTable(rows){
+  if (!rows.length) return emptyState('Chưa có báo cáo nào cho công đoạn này.');
+  return `<div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Sản phẩm ra</th><th style="text-align:right;">SL ra</th><th>NVL tiêu thụ</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr>
+      <td class="mono">${r.date}</td>
+      <td>${itemName(r.outputItemId)}</td>
+      <td style="text-align:right;" class="mono">+${fmt(r.outputQty)} ${itemUnit(r.outputItemId)}</td>
+      <td>${(r.consumed||[]).map(c=>`${itemName(c.itemId)}: -${fmt(c.actualQty)} ${itemUnit(c.itemId)}`).join(', ')||'—'}</td>
+    </tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+window.setProdStage = function(stage){
+  prodSelectedStage = stage;
+  prodConsumedRows = [];
+  renderTab('production', true);
+};
+
+window.onProdOutputChange = function(){
+  buildConsumedRowsFromBom();
+  renderConsumedTable();
+};
+window.onProdQtyChange = function(){
+  const qty = parseFloat(document.getElementById('prod-qty').value)||0;
+  prodConsumedRows = prodConsumedRows.map(r=>({...r, plannedQty: r.qtyPerUnit*qty, actualQty: r.qtyPerUnit*qty}));
+  renderConsumedTable();
+};
+
+function buildConsumedRowsFromBom(){
+  const outputItemId = document.getElementById('prod-output').value;
+  const qty = parseFloat(document.getElementById('prod-qty').value)||0;
+  const warnEl = document.getElementById('prod-bom-warning');
+  if (!outputItemId) { prodConsumedRows = []; warnEl.innerHTML=''; return; }
+  const bomId = outputItemId + '_' + prodSelectedStage;
+  const bom = state.boms.find(b=>b.id===bomId);
+  if (!bom || !bom.components || !bom.components.length) {
+    prodConsumedRows = [];
+    warnEl.innerHTML = `<p class="hint" style="color:var(--amber-600);margin:8px 0;">Chưa có BOM cho sản phẩm này ở công đoạn ${prodSelectedStage}. Bạn có thể thêm NVL tiêu thụ thủ công bên dưới, hoặc cấu hình BOM ở tab "Định mức BOM".</p>`;
+    return;
+  }
+  warnEl.innerHTML = '';
+  prodConsumedRows = bom.components.map(c=>({
+    itemId: c.itemId, qtyPerUnit: c.qtyPerUnit,
+    plannedQty: c.qtyPerUnit*qty, actualQty: c.qtyPerUnit*qty
+  }));
+}
+
+function renderConsumedTable(){
+  const el = document.getElementById('prod-consumed-table');
+  const allNonOutput = state.items;
+  const outputItemId = document.getElementById('prod-output')?.value;
+  let rows = prodConsumedRows.map((r,idx)=>{
+    const it = state.items.find(i=>i.id===r.itemId);
+    const stockAfter = (it?.stock||0) - r.actualQty;
+    return `<tr>
+      <td>${it?it.name:'—'}</td>
+      <td class="mono">${fmt(r.qtyPerUnit)} / đvsp</td>
+      <td class="mono">${fmt(r.plannedQty)} ${it?.unit||''}</td>
+      <td><input type="number" step="any" value="${r.actualQty}" style="max-width:120px;" oninput="updateConsumedQty(${idx}, this.value)"></td>
+      <td class="mono ${stockAfter<0?'stock-neg':''}">${fmt(stockAfter)} ${it?.unit||''}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeConsumedRow(${idx})">Xoá</button></td>
+    </tr>`;
+  }).join('');
+
+  el.innerHTML = `
+  <div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;">
+    <div class="cond" style="font-weight:700;font-size:14px;">NVL / Bán thành phẩm tiêu thụ</div>
+    <button class="btn btn-ghost btn-sm" onclick="addManualConsumedRow()">+ Thêm dòng thủ công</button>
+  </div>
+  <div class="table-wrap" style="margin-top:8px;">
+  <table><thead><tr><th>Vật tư</th><th>Định mức</th><th>Đề xuất (BOM)</th><th>Thực tế</th><th>Tồn sau khi trừ</th><th></th></tr></thead>
+  <tbody>${rows || `<tr><td colspan="6" style="text-align:center;color:var(--ink-600);padding:16px;">Chưa có dòng tiêu thụ nào.</td></tr>`}</tbody>
+  </table></div>`;
+}
+
+window.updateConsumedQty = function(idx, val){
+  prodConsumedRows[idx].actualQty = parseFloat(val)||0;
+  renderConsumedTable();
+};
+window.removeConsumedRow = function(idx){
+  prodConsumedRows.splice(idx,1);
+  renderConsumedTable();
+};
+window.addManualConsumedRow = function(){
+  const usable = state.items.filter(i=>i.type!=='fg');
+  if (!usable.length) return toast('Chưa có vật tư nào để thêm.', 'error');
+  prodConsumedRows.push({ itemId: usable[0].id, qtyPerUnit:0, plannedQty:0, actualQty:0 });
+  renderConsumedTableWithSelect();
+};
+function renderConsumedTableWithSelect(){
+  renderConsumedTable();
+  // convert last row's item cell to a select for manual rows lacking bom qtyPerUnit info — simple approach: re-render full row list w/ selects for all rows without qtyPerUnit
+}
+
+window.submitProduction = async function(){
+  const outputItemId = document.getElementById('prod-output').value;
+  const outputQty = parseFloat(document.getElementById('prod-qty').value);
+  const date = document.getElementById('prod-date').value;
+  const note = document.getElementById('prod-note').value.trim();
+
+  if (!outputItemId) return toast('Vui lòng chọn sản phẩm đầu ra.', 'error');
+  if (!outputQty || outputQty<=0) return toast('Khối lượng đầu ra phải lớn hơn 0.', 'error');
+  if (!date) return toast('Vui lòng chọn ngày sản xuất.', 'error');
+
+  const negativeAfter = prodConsumedRows.filter(r=>{
+    const it = state.items.find(i=>i.id===r.itemId);
+    return ((it?.stock||0) - r.actualQty) < 0;
+  });
+  if (negativeAfter.length) {
+    const ok = confirm('Cảnh báo: một số vật tư sẽ bị âm kho sau khi lưu. Vẫn tiếp tục?');
+    if (!ok) return;
+  }
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const outputRef = doc(db,'items',outputItemId);
+      const outputSnap = await tx.get(outputRef);
+      if (!outputSnap.exists()) throw new Error('Sản phẩm đầu ra không tồn tại.');
+
+      const itemRefs = prodConsumedRows.map(r=>doc(db,'items',r.itemId));
+      const itemSnaps = [];
+      for (const ref of itemRefs) itemSnaps.push(await tx.get(ref));
+
+      itemSnaps.forEach((snap, idx) => {
+        if (!snap.exists()) throw new Error('Một vật tư tiêu thụ không tồn tại.');
+        const newStock = (snap.data().stock||0) - prodConsumedRows[idx].actualQty;
+        tx.update(itemRefs[idx], { stock: newStock, updatedAt: serverTimestamp() });
+      });
+
+      tx.update(outputRef, { stock: (outputSnap.data().stock||0) + outputQty, updatedAt: serverTimestamp() });
+
+      const reportRef = doc(collection(db,'productionReports'));
+      tx.set(reportRef, {
+        stage: prodSelectedStage, date, outputItemId, outputQty, note,
+        consumed: prodConsumedRows.map(r=>({ itemId:r.itemId, plannedQty:r.plannedQty, actualQty:r.actualQty })),
+        createdBy: state.userDoc.email, createdAt: serverTimestamp()
+      });
+
+      prodConsumedRows.forEach(r=>{
+        const ledgerRef = doc(collection(db,'stockLedger'));
+        tx.set(ledgerRef, { itemId:r.itemId, delta:-r.actualQty, type:'consume', date, refId:reportRef.id, createdAt: serverTimestamp() });
+      });
+      const outLedgerRef = doc(collection(db,'stockLedger'));
+      tx.set(outLedgerRef, { itemId:outputItemId, delta:outputQty, type:'produce', date, refId:reportRef.id, createdAt: serverTimestamp() });
+    });
+    toast('Đã lưu báo cáo sản xuất — tồn kho đã được cập nhật.', 'success');
+    prodConsumedRows = [];
+    setTab('production');
+  } catch(err){
+    toast('Lỗi: ' + err.message, 'error');
+  }
+};
+
+/* ---------------------------------------------------------------------
+   DANH MỤC VẬT TƯ (ITEMS)
+--------------------------------------------------------------------- */
+function renderItems(){
+  const isAdmin = state.userDoc.role==='admin';
+  return `
+  ${isAdmin ? `
+  <div class="card">
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:14px;">Thêm vật tư mới</div>
+    <div class="field-row">
+      <div class="field"><label>Mã</label><input type="text" id="new-item-code" placeholder="VD: NL-001"></div>
+      <div class="field" style="flex:2;"><label>Tên vật tư</label><input type="text" id="new-item-name" placeholder="VD: Nhôm thỏi 99.7%"></div>
+      <div class="field"><label>Loại</label>
+        <select id="new-item-type">
+          <option value="raw">Nguyên liệu</option>
+          <option value="semi">Bán thành phẩm</option>
+          <option value="fg">Thành phẩm</option>
+        </select>
+      </div>
+      <div class="field"><label>Đơn vị tính</label><input type="text" id="new-item-unit" placeholder="kg / tấn / cuộn"></div>
+      <div class="field"><label>Tồn kho ban đầu</label><input type="number" step="any" id="new-item-stock" value="0"></div>
+    </div>
+    <button class="btn btn-primary" onclick="submitNewItem()">+ Thêm vào danh mục</button>
+  </div>` : ''}
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="cond" style="font-weight:700;font-size:15px;">Toàn bộ danh mục (${state.items.length})</div>
+      ${isAdmin? `<button class="btn btn-ghost btn-sm" onclick="syncLedgerForExistingStock()">Đồng bộ nhật ký tồn kho (dữ liệu cũ)</button>`:''}
+    </div>
+    ${state.items.length ? `<div class="table-wrap"><table><thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th>Đơn vị</th><th style="text-align:right;">Tồn kho</th>${isAdmin?'<th></th>':''}</tr></thead><tbody>
+      ${state.items.map(i=>`<tr>
+        <td class="mono">${i.code||'—'}</td>
+        <td>${i.name}</td>
+        <td><span class="badge ${i.type}">${TYPE_LABEL[i.type]}</span></td>
+        <td>${i.unit}</td>
+        <td style="text-align:right;" class="mono ${(i.stock||0)<0?'stock-neg':''}">${fmt(i.stock)}</td>
+        ${isAdmin?`<td><button class="btn btn-ghost btn-sm" onclick="promptAdjustStock('${i.id}','${(i.name||'').replace(/'/g,"\\'")}',${i.stock||0})">Điều chỉnh</button></td>`:''}
+      </tr>`).join('')}
+    </tbody></table></div>` : emptyState('Danh mục trống.')}
+  </div>`;
+}
+
+window.syncLedgerForExistingStock = async function(){
+  if (!confirm('Kiểm tra và bổ sung nhật ký "tồn đầu" cho các vật tư đang có tồn kho nhưng CHƯA có bất kỳ giao dịch nào trong nhật ký? (chỉ áp dụng 1 lần cho dữ liệu cũ, không ảnh hưởng vật tư đã có giao dịch)')) return;
+  try {
+    const ledgerSnap = await getDocs(collection(db,'stockLedger'));
+    const hasLedger = new Set(ledgerSnap.docs.map(d=>d.data().itemId));
+    const missing = state.items.filter(i => !hasLedger.has(i.id) && (i.stock||0) !== 0);
+    if (!missing.length) { toast('Không có vật tư nào cần bổ sung — dữ liệu đã đầy đủ.', 'success'); return; }
+    for (const it of missing) {
+      await addDoc(collection(db,'stockLedger'), {
+        itemId: it.id, delta: it.stock, type: 'initial', date: todayStr(),
+        note: 'Bổ sung tồn đầu (đồng bộ dữ liệu cũ)', createdBy: state.userDoc.email, createdAt: serverTimestamp()
+      });
+    }
+    toast(`Đã bổ sung nhật ký tồn đầu cho ${missing.length} vật tư.`, 'success');
+  } catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+
+window.submitNewItem = async function(){
+  const code = document.getElementById('new-item-code').value.trim();
+  const name = document.getElementById('new-item-name').value.trim();
+  const type = document.getElementById('new-item-type').value;
+  const unit = document.getElementById('new-item-unit').value.trim();
+  const stock = parseFloat(document.getElementById('new-item-stock').value)||0;
+  if (!name) return toast('Vui lòng nhập tên vật tư.', 'error');
+  if (!unit) return toast('Vui lòng nhập đơn vị tính.', 'error');
+  try {
+    const itemRef = await addDoc(collection(db,'items'), { code, name, type, unit, stock, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    if (stock !== 0) {
+      await addDoc(collection(db,'stockLedger'), {
+        itemId: itemRef.id, delta: stock, type: 'initial', date: todayStr(),
+        note: 'Tồn kho ban đầu khi tạo mã', createdBy: state.userDoc.email, createdAt: serverTimestamp()
+      });
+    }
+    toast('Đã thêm vật tư mới.', 'success');
+    setTab('items');
+  } catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+
+window.promptAdjustStock = async function(itemId, name, current){
+  const val = prompt(`Điều chỉnh tồn kho cho "${name}"\nTồn hiện tại: ${current}\nNhập số lượng tồn kho MỚI:`, current);
+  if (val===null) return;
+  const newStock = parseFloat(val);
+  if (isNaN(newStock)) return toast('Giá trị không hợp lệ.', 'error');
+  const reason = prompt('Lý do điều chỉnh (bắt buộc):','Kiểm kê thực tế');
+  if (!reason) return toast('Cần nhập lý do điều chỉnh.', 'error');
+  try {
+    await runTransaction(db, async (tx)=>{
+      const ref = doc(db,'items',itemId);
+      const snap = await tx.get(ref);
+      const delta = newStock - (snap.data().stock||0);
+      tx.update(ref, { stock:newStock, updatedAt: serverTimestamp() });
+      const ledgerRef = doc(collection(db,'stockLedger'));
+      tx.set(ledgerRef, { itemId, delta, type:'adjustment', date: todayStr(), note:reason, createdBy: state.userDoc.email, createdAt: serverTimestamp() });
+    });
+    toast('Đã điều chỉnh tồn kho.', 'success');
+  } catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+
+/* ---------------------------------------------------------------------
+   ĐỊNH MỨC BOM
+--------------------------------------------------------------------- */
+let bomSelectedStage = 'Smelting';
+let bomComponentRows = [];
+
+function renderBom(){
+  const isAdmin = state.userDoc.role==='admin';
+  const outputCandidates = state.items.filter(i=>i.type!=='raw');
+  return `
+  ${isAdmin ? `
+  <div class="card">
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:14px;">Cấu hình BOM</div>
+    <div class="field-row">
+      <div class="field">
+        <label>Công đoạn</label>
+        <select id="bom-stage" onchange="onBomStageOrOutputChange()">
+          ${STAGES.map(s=>`<option value="${s.id}" ${s.id===bomSelectedStage?'selected':''}>${s.id} — ${s.vi}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field" style="flex:2;">
+        <label>Sản phẩm đầu ra</label>
+        <select id="bom-output" onchange="onBomStageOrOutputChange()">
+          <option value="">— Chọn sản phẩm —</option>
+          ${outputCandidates.map(i=>`<option value="${i.id}">${i.name} (${TYPE_LABEL[i.type]})</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div id="bom-components-table"></div>
+    <div style="display:flex;gap:10px;margin-top:14px;">
+      <button class="btn btn-ghost" onclick="addBomComponentRow()">+ Thêm thành phần</button>
+      <button class="btn btn-primary" onclick="submitBom()">Lưu BOM</button>
+    </div>
+  </div>` : `<p class="hint">Chỉ Quản trị viên mới có quyền chỉnh sửa BOM.</p>`}
+
+  <div class="card">
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Danh sách BOM đã cấu hình (${state.boms.length})</div>
+    ${state.boms.length ? state.boms.map(b=>`
+      <div style="border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div><b class="cond">${itemName(b.outputItemId)}</b> <span class="badge semi" style="margin-left:6px;">${b.stage}</span></div>
+          ${isAdmin?`<div style="display:flex;gap:6px;">
+            <button class="btn btn-ghost btn-sm" onclick="editBom('${b.outputItemId}','${b.stage}')">Sửa</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteBom('${b.id}')">Xoá</button>
+          </div>`:''}
+        </div>
+        <div style="margin-top:8px;font-size:13px;color:var(--ink-600);">
+          ${(b.components||[]).map(c=>`${itemName(c.itemId)}: <span class="mono">${fmt(c.qtyPerUnit)}</span> ${itemUnit(c.itemId)} / 1 ${itemUnit(b.outputItemId)}`).join(' · ')}
+        </div>
+      </div>
+    `).join('') : emptyState('Chưa có BOM nào được cấu hình.')}
+  </div>`;
+}
+
+window.onBomStageOrOutputChange = function(){
+  bomSelectedStage = document.getElementById('bom-stage').value;
+  const outputItemId = document.getElementById('bom-output').value;
+  const existing = state.boms.find(b=>b.id===outputItemId+'_'+bomSelectedStage);
+  bomComponentRows = existing ? existing.components.map(c=>({...c})) : [];
+  renderBomComponentsTable();
+};
+
+function renderBomComponentsTable(){
+  const el = document.getElementById('bom-components-table');
+  if (!el) return;
+  const usable = state.items.filter(i=>i.type!=='fg');
+  el.innerHTML = `<div class="table-wrap" style="margin-top:14px;"><table><thead><tr><th>Thành phần tiêu thụ</th><th>Định mức / 1 đơn vị SP</th><th></th></tr></thead><tbody>
+    ${bomComponentRows.map((r,idx)=>`<tr>
+      <td><select onchange="setBomRowItem(${idx}, this.value)" style="min-width:220px;">
+        ${usable.map(i=>`<option value="${i.id}" ${i.id===r.itemId?'selected':''}>${i.name} (${TYPE_LABEL[i.type]})</option>`).join('')}
+      </select></td>
+      <td><input type="number" step="any" value="${r.qtyPerUnit}" style="max-width:140px;" oninput="setBomRowQty(${idx}, this.value)"></td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeBomRow(${idx})">Xoá</button></td>
+    </tr>`).join('') || `<tr><td colspan="3" style="text-align:center;color:var(--ink-600);padding:14px;">Chưa có thành phần nào.</td></tr>`}
+  </tbody></table></div>`;
+}
+
+window.addBomComponentRow = function(){
+  const usable = state.items.filter(i=>i.type!=='fg');
+  if (!usable.length) return toast('Chưa có vật tư nào để thêm.', 'error');
+  bomComponentRows.push({ itemId: usable[0].id, qtyPerUnit: 0 });
+  renderBomComponentsTable();
+};
+window.setBomRowItem = function(idx, val){ bomComponentRows[idx].itemId = val; };
+window.setBomRowQty = function(idx, val){ bomComponentRows[idx].qtyPerUnit = parseFloat(val)||0; };
+window.removeBomRow = function(idx){ bomComponentRows.splice(idx,1); renderBomComponentsTable(); };
+
+window.editBom = function(outputItemId, stage){
+  bomSelectedStage = stage;
+  renderTab('bom', true);
+  setTimeout(()=>{
+    document.getElementById('bom-stage').value = stage;
+    document.getElementById('bom-output').value = outputItemId;
+    onBomStageOrOutputChange();
+  },0);
+};
+
+window.deleteBom = async function(bomId){
+  if (!confirm('Xoá BOM này?')) return;
+  try { await deleteDoc(doc(db,'boms',bomId)); toast('Đã xoá BOM.', 'success'); }
+  catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+
+window.submitBom = async function(){
+  const outputItemId = document.getElementById('bom-output').value;
+  const stage = document.getElementById('bom-stage').value;
+  if (!outputItemId) return toast('Vui lòng chọn sản phẩm đầu ra.', 'error');
+  if (!bomComponentRows.length) return toast('Cần ít nhất một thành phần tiêu thụ.', 'error');
+  if (bomComponentRows.some(r=>!r.itemId || r.qtyPerUnit<=0)) return toast('Định mức phải lớn hơn 0.', 'error');
+  try {
+    const bomId = outputItemId+'_'+stage;
+    await setDoc(doc(db,'boms',bomId), {
+      outputItemId, stage, components: bomComponentRows, updatedAt: serverTimestamp(), updatedBy: state.userDoc.email
+    });
+    toast('Đã lưu BOM.', 'success');
+    bomComponentRows = [];
+    setTab('bom');
+  } catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+
+/* ---------------------------------------------------------------------
+   LỊCH SỬ
+--------------------------------------------------------------------- */
+function renderHistory(){
+  const isAdmin = state.userDoc.role==='admin';
+  return `
+  <div class="card">
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Phiếu nhập nguyên liệu (${state.receipts.length})</div>
+    ${state.receipts.length? `<div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Vật tư</th><th style="text-align:right;">SL</th><th>Người nhập</th><th>Ghi chú</th>${isAdmin?'<th></th>':''}</tr></thead><tbody>
+      ${state.receipts.map(r=>`<tr><td class="mono">${r.date}</td><td>${itemName(r.itemId)}</td><td style="text-align:right;" class="mono">+${fmt(r.qty)} ${itemUnit(r.itemId)}</td><td>${r.createdBy||'—'}</td><td>${r.note||'—'}${r.editedBy?` <span class="hint">(đã sửa)</span>`:''}</td>${isAdmin?`<td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm" onclick="openEditReceipt('${r.id}')">Sửa</button> <button class="btn btn-danger btn-sm" onclick="deleteTransaction('materialReceipts','${r.id}','phiếu nhập')">Xoá</button></td>`:''}</tr>`).join('')}
+    </tbody></table></div>`: emptyState('Chưa có phiếu nhập nào.')}
+  </div>
+  <div class="card">
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Báo cáo sản xuất (${state.reports.length})</div>
+    ${state.reports.length? `<div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Công đoạn</th><th>SP ra</th><th style="text-align:right;">SL ra</th><th>NVL tiêu thụ</th><th>Người nhập</th>${isAdmin?'<th></th>':''}</tr></thead><tbody>
+      ${state.reports.map(r=>`<tr><td class="mono">${r.date}</td><td>${r.stage}</td><td>${itemName(r.outputItemId)}</td><td style="text-align:right;" class="mono">+${fmt(r.outputQty)}</td><td>${(r.consumed||[]).map(c=>`${itemName(c.itemId)}(-${fmt(c.actualQty)})`).join(', ')||'—'}${r.editedBy?` <span class="hint">(đã sửa)</span>`:''}</td><td>${r.createdBy||'—'}</td>${isAdmin?`<td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm" onclick="openEditProduction('${r.id}')">Sửa</button> <button class="btn btn-danger btn-sm" onclick="deleteTransaction('productionReports','${r.id}','báo cáo sản xuất')">Xoá</button></td>`:''}</tr>`).join('')}
+    </tbody></table></div>`: emptyState('Chưa có báo cáo sản xuất nào.')}
+  </div>
+  <div class="card">
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Phiếu xuất kho (${state.issues.length})</div>
+    ${state.issues.length? `<div class="table-wrap"><table><thead><tr><th>Ngày</th><th>Sản phẩm</th><th style="text-align:right;">SL</th><th>Nơi nhận</th><th>Người nhập</th><th>Ghi chú</th>${isAdmin?'<th></th>':''}</tr></thead><tbody>
+      ${state.issues.map(r=>`<tr><td class="mono">${r.date}</td><td>${itemName(r.itemId)}</td><td style="text-align:right;" class="mono">-${fmt(r.qty)} ${itemUnit(r.itemId)}</td><td>${r.dest||'—'}</td><td>${r.createdBy||'—'}</td><td>${r.note||'—'}${r.editedBy?` <span class="hint">(đã sửa)</span>`:''}</td>${isAdmin?`<td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm" onclick="openEditIssue('${r.id}')">Sửa</button> <button class="btn btn-danger btn-sm" onclick="deleteTransaction('stockIssues','${r.id}','phiếu xuất kho')">Xoá</button></td>`:''}</tr>`).join('')}
+    </tbody></table></div>`: emptyState('Chưa có phiếu xuất kho nào.')}
+  </div>`;
+}
+
+/* ---------------------------------------------------------------------
+   DUYỆT TÀI KHOẢN
+--------------------------------------------------------------------- */
+function renderUsers(){
+  const pending = state.users.filter(u=>u.status==='pending');
+  const approved = state.users.filter(u=>u.status==='approved');
+  return `
+  <div class="card">
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Đang chờ phê duyệt (${pending.length})</div>
+    ${pending.length? pending.map(u=>`
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:8px;">
+        <div><b>${u.displayName||'—'}</b><div class="hint">${u.email}</div></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="role-select-${u.id}" style="width:auto;">
+            <option value="staff">Nhân viên</option>
+            <option value="admin">Quản trị viên</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="approveUser('${u.id}')">Duyệt</button>
+          <button class="btn btn-danger btn-sm" onclick="rejectUser('${u.id}')">Từ chối</button>
+        </div>
+      </div>`).join('') : emptyState('Không có tài khoản nào đang chờ.')}
+  </div>
+  <div class="card">
+    <div class="cond" style="font-weight:700;font-size:15px;margin-bottom:10px;">Đã phê duyệt (${approved.length})</div>
+    <div class="table-wrap"><table><thead><tr><th>Tên</th><th>Email</th><th>Quyền</th><th></th></tr></thead><tbody>
+      ${approved.map(u=>`<tr>
+        <td>${u.displayName||'—'}</td><td>${u.email}</td>
+        <td><span class="role-badge ${u.role}">${u.role==='admin'?'Quản trị viên':'Nhân viên'}</span></td>
+        <td>${u.id!==state.user.uid? `<button class="btn btn-ghost btn-sm" onclick="toggleUserRole('${u.id}','${u.role}')">Đổi quyền</button>`:'<span class="hint">Bạn</span>'}</td>
+      </tr>`).join('')}
+    </tbody></table></div>
+  </div>`;
+}
+
+window.approveUser = async function(uid){
+  const role = document.getElementById('role-select-'+uid).value;
+  try {
+    await updateDoc(doc(db,'users',uid), { status:'approved', role });
+    toast('Đã phê duyệt tài khoản.', 'success');
+  } catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+window.rejectUser = async function(uid){
+  if (!confirm('Từ chối và xoá yêu cầu đăng ký này?')) return;
+  try { await deleteDoc(doc(db,'users',uid)); toast('Đã từ chối tài khoản.', 'success'); }
+  catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+window.toggleUserRole = async function(uid, currentRole){
+  const newRole = currentRole==='admin' ? 'staff' : 'admin';
+  if (!confirm(`Đổi quyền thành ${newRole==='admin'?'Quản trị viên':'Nhân viên'}?`)) return;
+  try { await updateDoc(doc(db,'users',uid), { role:newRole }); toast('Đã cập nhật quyền.', 'success'); }
+  catch(err){ toast('Lỗi: '+err.message, 'error'); }
+};
+</script>
+</body>
+</html>
